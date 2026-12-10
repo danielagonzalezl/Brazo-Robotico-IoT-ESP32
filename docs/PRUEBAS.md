@@ -1,0 +1,11 @@
+# Pruebas de aceptación
+- Build sin errores, flash con motores apagados, comprobar versión v1.7.
+- Abrir panel: tres pestañas, sin campos inerciales; INA y metal válidos.
+- Presionar final manualmente sin potencia de motores: cambia nivel y contador IRQ.
+- Acercar metal 5 s y retirar: cambia estado y contador.
+- Python recibe JSON HiveMQ sin campos inerciales; INA válida y valores contrastables.
+- Con soporte mecánico probar codo cerca de 90°, sin carga inicialmente. Comprobar PWM configurado, señal real con osciloscopio si disponible y tensión de fuente bajo carga. Si no mueve, cortar potencia; no insistir.
+- Una segunda orden durante movimiento debe rechazarse, no aparecer tardíamente.
+- Pinza HOME solo tras comprobar sentido y final; verificar 600 pasos.
+- Probar órdenes individuales en distinto orden y margen de pila bajo carga. Guardar logs y capturas.
+- Reiniciar sin borrar NVS y comprobar contador persistente; desconexión Wi-Fi externa no debe impedir control local.

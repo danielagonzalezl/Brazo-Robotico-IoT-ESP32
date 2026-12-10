@@ -1,0 +1,1 @@
+Archivos de desarrollo recuperados, no historial Git original. Revisar antes de publicar; versiones históricas pueden no compilar y no deben ejecutarse sobre el montaje actual. El firmware vigente está en main/ de la raíz.

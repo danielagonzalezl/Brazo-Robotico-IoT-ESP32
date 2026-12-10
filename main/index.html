@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>METAL CLASS · ESP32 directa</title>
+<style>
+/* Panel compacto: el modelo permanece a la izquierda mientras cambian las secciones. */
+:root{--bg:#0e1728;--card:#192a40;--line:#324762;--muted:#b0bfd1;--gold:#ffca35;--orange:#ff914d;--green:#61d1a7;--warn:#ffd087}
+*{box-sizing:border-box}body{margin:0;font-family:Segoe UI,Arial,sans-serif;background:var(--bg);color:#eef4fd}
+header{padding:10px 23px;background:#142239;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between}
+.brand{font-size:21px;font-weight:900;letter-spacing:1.5px}.brand b{color:var(--gold)}.small{font-size:12px;color:var(--muted);line-height:1.5}
+.shell{display:grid;grid-template-columns:40% minmax(0,60%);gap:14px;max-width:1550px;margin:auto;padding:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;min-width:0}
+.left{position:sticky;top:10px;height:calc(100dvh - 77px);overflow:hidden;display:flex;flex-direction:column}
+.left h2{font-size:16px;margin:0 0 6px}.robot{background:#101e30;flex:1;min-height:170px;display:flex;align-items:center;border-radius:9px;overflow:hidden}
+.robot svg{width:100%;height:100%;touch-action:none}.targets{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
+.target{padding:5px 7px;background:#20374e;border-radius:7px;font-size:11px;display:flex;justify-content:space-between}
+.menu{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
+button{cursor:pointer;border:0;background:#30465f;color:#eef4fd;border-radius:8px;padding:10px;font-weight:650}
+button:hover{filter:brightness(1.14)}button.active{background:var(--gold);color:#1a2738}button.action{background:var(--gold);color:#172438}
+button.warn{background:var(--orange);color:#172438}button:disabled{opacity:.45;cursor:not-allowed}
+h2{font-size:20px;margin:0 0 13px;color:var(--gold)}h3{font-size:15px;margin:0 0 12px}.section{display:none}.section.active{display:block}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.full{grid-column:1/-1}
+.metric{font-size:26px;color:var(--gold);font-weight:750}.line{display:flex;justify-content:space-between;border-bottom:1px solid var(--line);padding:8px 0;gap:8px}.line:last-child{border:0}
+input[type=range]{width:100%;accent-color:var(--gold);margin:16px 0 8px}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row button{flex:1;min-width:105px}
+.status{background:#2a3548;border-left:4px solid var(--gold);padding:12px;border-radius:7px;margin:12px 0;line-height:1.5}
+.ok{color:var(--green)}.bad{color:#ff9494}.caution{color:var(--warn)}.tags{background:#243a50;padding:6px 9px;border-radius:14px;font-size:11px}
+canvas{width:100%;height:180px;border:1px solid var(--line);border-radius:8px;background:#101c2f}
+pre{padding:12px;background:#101c2f;border-radius:9px;white-space:pre-wrap;max-height:125px;overflow:auto;font-size:12px}
+@media(max-width:950px){.grid{grid-template-columns:1fr}.shell{grid-template-columns:minmax(270px,40%) minmax(0,60%)}}
+@media(max-width:700px){.shell{display:block}.left{position:static;height:auto;margin-bottom:12px}.robot{height:250px}.grid{grid-template-columns:1fr}}
+</style>
+</head><body>
+<header><div><div class="brand">METAL <b>CLASS</b></div><div class="small">ESP32-U · Control directo · ESP-IDF / FreeRTOS</div></div><span id="connect" class="tags">Consultando...</span></header>
+<div class="shell">
+ <aside class="card left">
+  <h2>Robotic Arm · 3D Preview</h2>
+  <div class="robot"><svg id="robotSvg" viewBox="0 0 600 540"></svg></div>
+  <div class="small">Vista geométrica de consignas, NO posición medida. Arrastra la figura para rotar la cámara.</div>
+  <div class="targets"><div class="target">Base <b id="b1">90°</b></div><div class="target">Codo <b id="b2">90°</b></div><div class="target">Muñeca <b id="b3">90°</b></div><div class="target">Pinza <b id="bg">0 pasos</b></div></div>
+  <div class="menu"><button class="active" onclick="tab('control',this)">01 · Robot Control</button><button onclick="tab('sensors',this)">02 · Telemetry</button><button onclick="tab('system',this)">03 · RTOS / MQTT</button></div>
+ </aside>
+ <main>
+  <section id="control" class="section active"><h2>Robot Control</h2>
+   <div class="status">Ordenes ejecutadas en ESP32. La cola procesa <b>una sola orden motriz a la vez</b>. Los movimientos terminan de forma estimada: los MG996R no tienen encoder.</div>
+   <div class="grid">
+     <div class="card"><h3>Servo 1 · Base / hombro</h3><div class="metric"><span id="v1">90</span>°</div><input id="s1" type="range" min="0" max="180" value="90" oninput="preview()" onchange="singleServo(1)"><div class="small">GPIO18 · PWM 50 Hz</div></div>
+     <div class="card"><h3>Servo 2 · Codo</h3><div class="metric"><span id="v2">90</span>°</div><input id="s2" type="range" min="0" max="180" value="90" oninput="preview()" onchange="singleServo(2)"><div class="small">GPIO13 · PWM 50 Hz · Pulso configurado: <b id="pwm2">--</b></div></div>
+     <div class="card"><h3>Servo 3 · Muñeca</h3><div class="metric"><span id="v3">90</span>°</div><input id="s3" type="range" min="0" max="180" value="90" oninput="preview()" onchange="singleServo(3)"><div class="small">GPIO23 · PWM hardware</div></div>
+     <div class="card"><h3>Pinza · 28BYJ-48</h3><div class="metric"><span id="vg">0</span> / 600</div><input id="grip" type="range" min="0" max="600" step="10" value="0" oninput="preview()" onchange="singleGrip()"><div class="row"><button onclick="dirty.delete('grip');cmd('GHOME')">Buscar HOME pinza</button><button id="openGrip" onclick="cmd('G:0')">Abrir</button><button id="closeGrip" onclick="cmd('G:600')">Cerrar</button></div><p class="small">La posición no es válida hasta buscar final GPIO33.</p></div>
+     <div class="card full"><h3>Estado del control manual</h3><p class="small">Selecciona cualquier servo o la pinza en el orden que prefieras. Espera a que termine la orden activa antes de enviar otra.</p>
+       <p id="motion" class="status">SIN ORDEN · requiere comprobar orientación mecánica antes de operar.</p>
+     </div>
+   </div>
+  </section>
+  <section id="sensors" class="section"><h2>Telemetry · lecturas reales</h2>
+   <div class="grid">
+     <div class="card"><h3>Sensor inductivo · GPIO34</h3><div class="line">Señal física RAW <b id="raw">--</b></div><div class="line">Detección estable <b id="metal">--</b></div><div class="line">Detecciones en esta sesión <b id="metalCount">0</b></div><canvas id="metalPlot" width="600" height="190"></canvas><p class="small">Una detección por transición confirmada; 40 ms de estabilización. El contador guardado en flash aparece separado.</p></div>
+     <div class="card"><h3>INA219 · Power Monitoring</h3><div class="line">Sensor <b id="ina">--</b></div><div class="line">Voltaje bus <b id="volt">--</b></div><div class="line">Corriente <b id="curr">--</b></div><div class="line">Potencia <b id="power">--</b></div><canvas id="currentPlot" width="600" height="190"></canvas><p class="small">Gráfica: corriente de la rama física donde está insertado el INA, en mA; no mide automáticamente los tres servos.</p></div>
+     <div class="card full"><h3>Final de carrera · GPIO33</h3><div class="line">Estado <b id="limit">--</b></div><div class="line">Flancos de interrupción <b id="irq">--</b></div><div class="line">Pinza referenciada <b id="homed">--</b></div><div class="line">Pasos estimados de pinza <b id="steps">--</b></div><p class="small">El contador de ISR evidencia interrupciones reales. El interruptor no usa corriente del servo.</p></div>
+   </div>
+  </section>
+  <section id="system" class="section"><h2>FreeRTOS · MQTT/TLS · Memoria</h2>
+   <div class="grid"><div class="card"><h3>Tareas</h3><div class="line">Motion · Core 1 <b>Prioridad 5</b></div><div class="line">Sensors · Core 1 <b>Prioridad 4</b></div><div class="line">MQTT · Core 0 <b>Prioridad 3</b></div><div class="line">Diagnostics · Core 0 <b>Prioridad 1</b></div><p class="small">Motion: ejecuta órdenes individuales. Sensors: lee entradas durante el movimiento. MQTT: publica por TLS. Diagnostics: mide heap y pila. La prioridad 5 es mayor que 4; no impide que sensores se ejecuten cuando Motion espera.</p></div>
+   <div class="card"><h3>Red y persistencia</h3><div class="line">AP local <b>192.168.4.1</b></div><div class="line">Wi-Fi externo <b id="wifi">--</b></div><div class="line">MQTT/TLS <b id="mqtt">--</b></div><div class="line">Broker <b>broker.hivemq.com:8883</b></div><p class="small">Tema: metalclass/lab-6ec31e0baded154b/status</p><div class="line">Arranques guardados (NVS) <b id="boots">--</b></div><div class="line">Metal total NVS/RAM <b id="total">--</b></div><div class="line">RAM interna usada / total <b id="heap">--</b></div><div class="line">RAM interna libre <b id="heapFree">--</b></div><progress id="heapBar" max="100" value="0" style="width:100%;accent-color:#ffca35"></progress><p class="small">Heap disponible al programa; no es el tamaño del binario en flash.</p><p class="small">MQTT sin configurar ≠ MQTT conectado. Publica /status cada 3 segundos. /request acepta SNAPSHOT, no movimientos remotos.</p></div>
+   <div class="card full"><h3>Arquitectura</h3><p>ESP32 → LEDC (3 servos) · GPIO (ULN2003 + inductivo + final) · I²C1 (INA219) · HTTP (panel) · MQTT/TLS (HiveMQ público de pruebas).</p><p class="small">Esta interfaz controla directamente la ESP32. No utiliza Arduino, UART ni convertidor de niveles. No hay un E-STOP eléctrico: conservar un medio accesible de desconectar la alimentación de motores.</p></div></div>
+  </section>
+ </main>
+</div>
+<script>
+/* Aplicación cliente: únicamente presenta estados del ESP32 y envía órdenes HTTP.
+ * Los datos de los sensores no se simulan; si falla la conexión mostramos --.
+ */
+const el=id=>document.getElementById(id);
+let last=null,baseMetal=null,historyMetal=[],historyCurrent=[],currentTab='control';
+let editing=new Set(),pending=false,dirty=new Set(),commandChain=Promise.resolve(),cameraYaw=-1.35,cameraPitch=.18,dragXY=null;
+function tab(id,btn){document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));el(id).classList.add('active');document.querySelectorAll('.menu button').forEach(b=>b.classList.remove('active'));btn.classList.add('active');currentTab=id;}
+function fmt(x,d=1){return Number.isFinite(Number(x))?Number(x).toFixed(d):'--';}
+/* Aplica la vista 3D solamente como previsualización angular; sin encoder. */
+function drawRobot(a,b,c,steps){
+ const r=Math.PI/180,yaw=(a-90)*r; // En 90° base, orientación de referencia de perfil.
+ const q2=(90-b)*r;  // SERVO 2 INVERTIDO VISUALMENTE, sin cambiar su GPIO ni el sentido real.
+ const q3=(90-c)*r; // Inversión solo gráfica del servo 3.
+ const rotate=p=>[p[0]*Math.cos(yaw)-p[1]*Math.sin(yaw),p[0]*Math.sin(yaw)+p[1]*Math.cos(yaw),p[2]];
+ const plus=(p,q)=>p.map((x,i)=>x+q[i]);
+ const mul=(p,m)=>p.map(x=>x*m);
+ const H=rotate([.04,.01,.04]),B=[0,0,0];
+ const C=plus(H,rotate([.104*Math.sin(q2),0,.104*Math.cos(q2)]));
+ const E=plus(C,rotate([.042*Math.sin(q2+q3),0,.042*Math.cos(q2+q3)]));
+ const mid=plus(E,rotate([.05*Math.sin(q2+q3),0,.05*Math.cos(q2+q3)]));
+ const lateral=rotate([0,1,0]);const gap=.014+.026*(1-steps/600);
+ const L=plus(mid,mul(lateral,gap)),R=plus(mid,mul(lateral,-gap));
+ const TipL=plus(L,rotate([.085*Math.sin(q2+q3),0,.085*Math.cos(q2+q3)]));
+ const TipR=plus(R,rotate([.085*Math.sin(q2+q3),0,.085*Math.cos(q2+q3)]));
+ const project=p=>{const u=-Math.sin(cameraYaw)*p[0]+Math.cos(cameraYaw)*p[1],v=-Math.sin(cameraPitch)*(Math.cos(cameraYaw)*p[0]+Math.sin(cameraYaw)*p[1])+Math.cos(cameraPitch)*p[2];return [300+u*1300,440-v*1300]};
+ const line=(p,q,w,col)=>{let a=project(p),b=project(q);return `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="${col}" stroke-width="${w}" stroke-linecap="round"/>`};
+ const dot=(p,r,col)=>{let a=project(p);return `<circle cx="${a[0]}" cy="${a[1]}" r="${r}" fill="${col}" stroke="#0a1422" stroke-width="3"/>`};
+ let svg=`<rect width="600" height="540" fill="#101e30"/>`;
+ const plate=[[-.07,-.055,0],[.07,-.055,0],[.07,.055,0],[-.07,.055,0]].map(rotate);
+ svg+=`<polygon points="${plate.map(project).map(v=>v.join(',')).join(' ')}" fill="#35465b" stroke="#8297ad" stroke-width="2"/>`;
+ for(const p of plate)svg+=dot(p,4,'#aab8c8');
+ svg+=line(B,[0,0,.04],25,'#53667a');svg+=line([0,0,.04],H,20,'#677c90');svg+=line(H,C,13,'#e4ae43');svg+=line(C,E,11,'#ed8f49');
+ const side=mul(lateral,.012);svg+=line(plus(H,side),plus(C,side),7,'#93a4b8');svg+=line(plus(H,mul(side,-1)),plus(C,mul(side,-1)),7,'#687f94');
+ svg+=line(plus(C,side),plus(E,side),7,'#91a1b3');svg+=line(plus(C,mul(side,-1)),plus(E,mul(side,-1)),7,'#64788f');
+ svg+=line(L,R,8,'#47596c');svg+=line(E,L,8,'#a3b2c2');svg+=line(E,R,8,'#a3b2c2');svg+=line(L,TipL,9,'#d4dce5');svg+=line(R,TipR,9,'#d4dce5');
+ svg+=dot(H,14,'#ffca35')+dot(C,14,'#ff914d')+dot(E,11,'#a3afbf')+dot(H,5,'#d8e0ea')+dot(C,5,'#d8e0ea')+dot(E,4,'#d8e0ea')+dot(L,5,'#76899d')+dot(R,5,'#76899d');
+ svg+=`<text x="16" y="30" fill="#ffca35" font-size="17" font-weight="bold">3D ROBOT · ESP32 DIRECT</text><text x="16" y="52" fill="#b0bfd1" font-size="12">Arrastra para rotar la perspectiva</text>`;
+ el('robotSvg').innerHTML=svg;
+}
+function preview(){const v=[1,2,3].map(n=>Number(el('s'+n).value)),g=Number(el('grip').value);v.forEach((n,i)=>{el('v'+(i+1)).textContent=n;el('b'+(i+1)).textContent=n+'°'});el('vg').textContent=g;el('bg').textContent=g+' pasos';drawRobot(v[0],v[1],v[2],g);}
+const graph=(id,arr,color,unit)=>{let c=el(id),ctx=c.getContext('2d');ctx.clearRect(0,0,c.width,c.height);ctx.strokeStyle='#344b65';for(let i=1;i<4;i++){ctx.beginPath();ctx.moveTo(0,c.height*i/4);ctx.lineTo(c.width,c.height*i/4);ctx.stroke();}if(arr.length===0)return;let min=Math.min(0,...arr),max=Math.max(1,...arr),range=Math.max(1,max-min);ctx.strokeStyle=color;ctx.lineWidth=3;ctx.beginPath();arr.forEach((v,i)=>{const x=16+i*(c.width-32)/Math.max(1,arr.length-1),y=c.height-24-(v-min)/range*(c.height-44);i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.stroke();ctx.fillStyle='#c1d1e5';ctx.font='14px Arial';ctx.fillText('Máx. '+fmt(max)+' '+unit,12,20);};
+/* HTTP devuelve 202 cuando la orden entra a la cola, no cuando termina físicamente. */
+function cmd(text){
+ if(pending||last?.busy){dirty.clear();el('motion').textContent='ESPERA: movimiento activo';return;}
+ pending=true;
+ return commandChain=commandChain.then(async()=>{try{const r=await fetch('/api/cmd',{method:'POST',body:text,headers:{'Content-Type':'text/plain'}});if(!r.ok)throw Error(await r.text());if(last)last.busy=true;el('motion').textContent='EN COLA: '+text+' · espera finalización en status';}catch(e){dirty.clear();el('motion').textContent='ERROR: '+e.message;}finally{pending=false;}});
+}
+function singleServo(n){const id='s'+n;dirty.add(id);return cmd('S'+n+':'+el(id).value)}
+function singleGrip(){dirty.add('grip');return cmd('G:'+el('grip').value)}
+/* Actualización real del panel. Cada inicio de navegador establece su propia línea base de metal. */
+let polling=false;
+async function poll(){
+ if(polling||pending)return;polling=true;
+ try{const r=await fetch('/api/state',{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);const s=await r.json();last=s;
+ el('connect').textContent='ESP32 ONLINE';el('connect').className='tags ok';
+ el('motion').textContent=(s.busy?'MOVIENDO · ':'')+s.stage;
+ el('pwm2').textContent=s.pwm2_us?s.pwm2_us+' µs':'PWM inactivo';
+ for(const id of [...dirty])if(!editing.has(id)&&!s.busy&&!pending)dirty.delete(id);
+ // Los controles se actualizan con consignas ejecutadas; nunca fingimos encoder.
+ for(let j=1;j<=3;j++){const id='s'+j;if(!editing.has(id)&&!dirty.has(id)&&!pending)el(id).value=s[id];}
+ if(!editing.has('grip')&&!dirty.has('grip')&&!pending)el('grip').value=s.grip;preview();
+ el('raw').textContent=s.metal_raw?'HIGH (3,3 V esperado)':'LOW';
+ el('metal').textContent=s.metal?'METAL DETECTADO':'SIN METAL';
+ if(baseMetal===null)baseMetal=s.metal_total;
+ const session=Math.max(0,s.metal_total-baseMetal);el('metalCount').textContent=session;
+ historyMetal.push(session);if(historyMetal.length>60)historyMetal.shift();graph('metalPlot',historyMetal,'#ff914d','detecciones');
+ el('ina').textContent=s.ina_ok?'I2C ACTIVO':'SIN LECTURA';
+ el('volt').textContent=s.ina_ok?fmt(s.voltage,3)+' V':'--';
+ el('curr').textContent=s.ina_ok?fmt(s.current,2)+' mA':'--';
+ el('power').textContent=s.ina_ok?fmt(s.power,2)+' mW':'--';
+
+ if(s.ina_ok){historyCurrent.push(s.current);if(historyCurrent.length>60)historyCurrent.shift();}
+ graph('currentPlot',historyCurrent,'#ffca35','mA');
+ el('limit').textContent=s.limit?'PRESIONADO':'LIBRE';el('irq').textContent=s.limit_irq;
+ el('homed').textContent=s.homed?'SÍ':'NO';for(const id of ['grip','openGrip','closeGrip'])el(id).disabled=!s.homed||s.busy;el('steps').textContent=s.homed?s.grip+' / 600 pasos estimados':'Sin referencia (HOME pendiente)';
+ el('wifi').textContent=s.wifi_sta?'CONECTADO':'NO CONFIGURADO / OFFLINE';
+ el('mqtt').textContent=!s.mqtt_config?'SIN CONFIGURAR':s.mqtt?'TLS CONECTADO':'NO CONECTADO';
+ el('boots').textContent=s.boots;el('total').textContent=s.metal_total;const used=s.heap_total-s.heap;el('heap').textContent=used.toLocaleString()+' / '+s.heap_total.toLocaleString()+' B';el('heapFree').textContent=s.heap.toLocaleString()+' B';el('heapBar').value=s.heap_total?100*used/s.heap_total:0;
+ }catch(e){el('connect').textContent='SIN COMUNICACIÓN ESP32';el('connect').className='tags bad';el('motion').textContent='NO SE PUEDE CONFIRMAR ESTADO · '+e.message;}finally{polling=false;}
+}
+const svg=el('robotSvg');svg.onpointerdown=e=>{dragXY=[e.clientX,e.clientY];svg.setPointerCapture(e.pointerId)};
+svg.onpointermove=e=>{if(!dragXY)return;cameraYaw+=(e.clientX-dragXY[0])*.009;cameraPitch=Math.max(-1.0,Math.min(1.0,cameraPitch+(e.clientY-dragXY[1])*.005));dragXY=[e.clientX,e.clientY];preview()};
+svg.onpointerup=()=>dragXY=null;svg.onpointercancel=()=>dragXY=null;
+// Estado visual inicial; los motores no se mueven al cargar esta página.
+for(const id of ['s1','s2','s3','grip']){const x=el(id);x.addEventListener('pointerdown',()=>editing.add(id));x.addEventListener('input',()=>dirty.add(id));x.addEventListener('pointerup',()=>editing.delete(id));x.addEventListener('pointercancel',()=>editing.delete(id));x.addEventListener('blur',()=>editing.delete(id));}
+preview();poll();setInterval(poll,1000);
+</script>
+<div style="text-align:center;color:#a7b6ce;font-size:12px;padding:10px">Firmware METAL CLASS FINAL v1.7 · Control directo ESP32-U</div></body></html>

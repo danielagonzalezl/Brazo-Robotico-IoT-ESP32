@@ -1,0 +1,7 @@
+# Firmware con Wi-Fi, MQTT y panel HTML: partición de aplicación grande, sin OTA.
+CONFIG_PARTITION_TABLE_SINGLE_APP_LARGE=y
+# Activar bundle CA para que MQTT/TLS NO acepte certificados no validados.
+CONFIG_MBEDTLS_CERTIFICATE_BUNDLE=y
+
+# Reserva sockets para HTTP, DNS y MQTT concurrentes.
+CONFIG_LWIP_MAX_SOCKETS=16

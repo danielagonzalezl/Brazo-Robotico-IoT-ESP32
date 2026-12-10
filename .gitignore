@@ -1,0 +1,11 @@
+build/
+managed_components/
+dependencies.lock
+sdkconfig
+sdkconfig.old
+main/mc_secrets.h
+
+__pycache__/
+*.pyc
+.env
+*.log

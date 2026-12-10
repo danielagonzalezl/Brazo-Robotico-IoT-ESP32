@@ -1,0 +1,8 @@
+METAL CLASS v1.7
+1. Descomprimir y abrir carpeta que contiene CMakeLists.txt.
+2. Con todo apagado retirar modulo inercial. Mantener GPIO13 para servo2 e INA en 25/26.
+3. Editar main/mc_secrets.h con Wi-Fi iPhone.
+4. Build, flash, monitor con motores sin potencia. Ver README.
+5. Abrir interfaz y Ctrl+F5; comprobar v1.7.
+6. En otra terminal con Internet: python main/monitor_mqtt.py
+7. Probar inductivo, final, INA y luego servo2 con soporte y recorrido pequeño.

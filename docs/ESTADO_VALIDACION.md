@@ -1,0 +1,2 @@
+# Estado
+Usuario confirmó recepción de telemetría HiveMQ en versión anterior, funcionamiento de INA y otros componentes salvo codo y módulo inercial. Nueva versión conserva el código de esas funciones, elimina módulo inercial y modifica admisión de movimientos y perfil de codo. No compilada ni validada físicamente. Pendiente prueba de codo bajo carga y evidencia de la nueva revisión. No asignar nota sin comprobar rúbrica.
